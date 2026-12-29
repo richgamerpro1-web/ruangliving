@@ -1,0 +1,12 @@
+Tekstur, tanaman, pohon, jam dinding, bingkai foto, dan pemandangan langit:
+Poly Haven (https://polyhaven.com), lisensi CC0 (bebas dipakai).
+Tekstur: laminate_floor_02, rectangular_parquet, poly_wool_herringbone, white_plaster_02,
+concrete_pavers_02, leafy_grass, oak_veneer_01, walnut_veneer, ash_veneer, black_oak_veneer,
+fabric_leather_02, caban.
+Model: potted_plant_01, potted_plant_02, potted_plant_04, wall_clock,
+hanging_picture_frame_01, pachira_aquatica_01.
+Langit: canary_wharf.
+
+Cahaya ruangan: paket GitHub pmndrs/assets (https://github.com/pmndrs/assets), lisensi CC0.
+
+Mesin 3D: three.js (https://github.com/mrdoob/three.js), lisensi MIT.
