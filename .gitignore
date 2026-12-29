@@ -1,0 +1,11 @@
+node_modules
+dist/
+.data/
+build/
+.gradle/
+local.properties
+*.log
+*.jks
+*.keystore
+.env*
+!.env.example

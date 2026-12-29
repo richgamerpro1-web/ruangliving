@@ -1,0 +1,156 @@
+[
+  {
+    "id": 1,
+    "sku": "RRL-RKB-01",
+    "name": "Rak Buku Modular Raka 3-Susun",
+    "category": "Rak & Penyimpanan",
+    "flavor": "Putih Matte · 3 Tingkat dengan Roda Pengunci",
+    "description": "Rak buku modular 3 susun dengan roda pengunci halus dan kompartemen bertingkat, ideal untuk ruang kerja, ruang tamu, maupun perpustakaan kantor.",
+    "price": 1490000,
+    "stock": 12,
+    "image": "/assets/furniture/rak-raka.jpg"
+  },
+  {
+    "id": 2,
+    "sku": "RRL-MJT-02",
+    "name": "Meja Tamu Minimalis Nala",
+    "category": "Meja Tamu",
+    "flavor": "Putih Satin · Rak Bawah Terbuka 90x55 cm",
+    "description": "Meja tamu persegi panjang berdesain minimalis ringan dengan rak penyimpanan terbuka di bagian bawah untuk majalah, buku, dan aksesori ruang keluarga.",
+    "price": 699000,
+    "stock": 8,
+    "image": "/assets/furniture/meja-nala.jpg"
+  },
+  {
+    "id": 3,
+    "sku": "RRL-TDR-03",
+    "name": "Rangka Tempat Tidur Kama Queen",
+    "category": "Kamar Tidur",
+    "flavor": "Putih Bersih · Ukuran Queen 160x200 cm",
+    "description": "Rangka tempat tidur minimalis berukuran queen dengan garis tegas modern, konstruksi kokoh, dan ruang lapang di bawah rangka untuk penyimpanan tambahan.",
+    "price": 4290000,
+    "stock": 15,
+    "image": "/assets/furniture/ranjang-kama.jpg"
+  },
+  {
+    "id": 4,
+    "sku": "RRL-KRS-04",
+    "name": "Kursi Santai Birka & Ottoman",
+    "category": "Kursi & Lounge",
+    "flavor": "Kuning Ochre Corduroy · Kayu Birch Lengkung",
+    "description": "Kursi santai ergonomis berlapis kain corduroy lembut hangat lengkap dengan sandaran kaki ottoman dan rangka kayu birch berlapis yang lentur menopang punggung.",
+    "price": 2690000,
+    "stock": 10,
+    "image": "/assets/furniture/kursi-birka.jpg"
+  },
+  {
+    "id": 5,
+    "sku": "RRL-MJK-05",
+    "name": "Meja Kerja Studio Karya 105 cm",
+    "category": "Meja Kerja",
+    "flavor": "Putih Clean · Laci & Kabinet Samping",
+    "description": "Meja kerja kompak dengan lubang manajemen kabel tersembunyi, dua laci alat tulis, dan kabinet samping berpartisi yang fleksibel untuk ruang kerja maupun belajar.",
+    "price": 1890000,
+    "stock": 20,
+    "image": "/assets/furniture/meja-karya.jpg"
+  },
+  {
+    "id": 6,
+    "sku": "RRL-LCI-06",
+    "name": "Kabinet Laci 6-Susun Arsa",
+    "category": "Laci & Kabinet",
+    "flavor": "Putih Minimalis · 6 Laci Beroda Halus",
+    "description": "Unit penyimpanan 6 laci ramping beroda fleksibel yang mudah ditempatkan di bawah meja kerja maupun sudut studio untuk arsip dokumen dan perlengkapan kerja.",
+    "price": 1990000,
+    "stock": 14,
+    "image": "/assets/furniture/laci-arsa.jpg"
+  },
+  {
+    "id": 7,
+    "sku": "RRL-LMP-07",
+    "name": "Lampu Kerja Arsitek Senja",
+    "category": "Pencahayaan",
+    "flavor": "Off-White & Kuningan · Lengan Artikulasi",
+    "description": "Lampu meja arsitek bergaya klasik dengan lengan pegas seimbang berlapis logam putih hangat dan aksen kuningan untuk pencahayaan fokus saat membaca atau menggambar.",
+    "price": 799000,
+    "stock": 11,
+    "image": "/assets/furniture/lampu-senja.jpg"
+  },
+  {
+    "id": 8,
+    "sku": "RRL-FDK-08",
+    "name": "FitDesk Meja Kerja Pedal Aktivitas",
+    "category": "Meja Kerja",
+    "flavor": "Pedal Kaki Senyap · Tingkat Beban Bisa Diatur",
+    "description": "Meja kerja dengan alat olahraga kaki sederhana di bawahnya, sehingga Anda bisa mengayuh santai dan tetap aktif bergerak sambil bekerja.",
+    "price": 3490000,
+    "stock": 9,
+    "image": "/assets/furniture/fitdesk.jpg"
+  },
+  {
+    "id": 9,
+    "sku": "RRL-EGZ-09",
+    "name": "ERGOZEN Kursi Kantor Pijat",
+    "category": "Kursi & Lounge",
+    "flavor": "Alat Pijat Punggung · Sandaran Ergonomis",
+    "description": "Kursi kantor ergonomis yang dilengkapi alat pijat punggung untuk membantu meredakan pegal saat bekerja lama di depan meja.",
+    "price": 3990000,
+    "stock": 7,
+    "image": "/assets/furniture/kursi-ergozen.jpg"
+  },
+  {
+    "id": 10,
+    "sku": "RRL-MST-10",
+    "name": "Monitor Stand Ergonomis",
+    "category": "Aksesori Meja",
+    "flavor": "Penyangga Layar Setinggi Mata",
+    "description": "Penyangga monitor yang menaikkan layar mendekati tinggi mata agar leher lebih nyaman dan permukaan meja lebih lapang.",
+    "price": 349000,
+    "stock": 25,
+    "image": "/assets/furniture/monitor-stand.jpg"
+  },
+  {
+    "id": 11,
+    "sku": "RRL-FTR-11",
+    "name": "Footrest Ergonomis",
+    "category": "Aksesori Meja",
+    "flavor": "Sandaran Kaki Bawah Meja",
+    "description": "Sandaran kaki untuk bawah meja kerja yang membantu posisi duduk lebih rileks saat bekerja dalam waktu lama.",
+    "price": 299000,
+    "stock": 30,
+    "image": "/assets/furniture/footrest.jpg"
+  },
+  {
+    "id": 12,
+    "sku": "RRL-MPD-12",
+    "name": "Mobile Pedestal 3 Laci",
+    "category": "Laci & Kabinet",
+    "flavor": "3 Laci · Mudah Dipindahkan",
+    "description": "Kabinet kecil 3 laci yang mudah dipindahkan untuk menyimpan alat tulis, dokumen, dan barang pribadi di dekat meja kerja.",
+    "price": 1290000,
+    "stock": 16,
+    "image": "/assets/furniture/mobile-pedestal.jpg"
+  },
+  {
+    "id": 13,
+    "sku": "RRL-PTS-13",
+    "name": "Partisi Meja Kantor",
+    "category": "Partisi Kantor",
+    "flavor": "Pembatas Antar Meja Kerja",
+    "description": "Partisi pembatas antar meja kerja yang memberi privasi dan membantu tim lebih fokus di kantor terbuka.",
+    "price": 890000,
+    "stock": 18,
+    "image": "/assets/furniture/partisi-meja.jpg"
+  },
+  {
+    "id": 14,
+    "sku": "RRL-RAD-14",
+    "name": "Rak Arsip Dokumen",
+    "category": "Rak & Penyimpanan",
+    "flavor": "Rak Terbuka untuk Map & Ordner",
+    "description": "Rak arsip untuk menata map, ordner, dan dokumen kantor agar rapi dan mudah dicari kembali.",
+    "price": 1590000,
+    "stock": 13,
+    "image": "/assets/furniture/rak-arsip.jpg"
+  }
+]
