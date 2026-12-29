@@ -170,7 +170,8 @@ export function Account({
           Denah kantor dikembangkan dari proyek blueprint3d (© 2015 FurnishUp Inc.,{' '}
           <button onClick={() => showText('Lisensi blueprint3d', 'blueprint3d-MIT.txt')}>lisensi MIT</button>
           ).{' '}
-          <button onClick={() => showText('Kredit foto produk', 'KREDIT-FOTO.txt')}>Kredit foto produk</button>
+          <button onClick={() => showText('Kredit foto produk', 'KREDIT-FOTO.txt')}>Kredit foto produk</button> ·{' '}
+          <button onClick={() => showText('Kredit bahan 3D', 'KREDIT-3D.txt')}>Kredit bahan 3D</button>
           .
         </p>
       </section>

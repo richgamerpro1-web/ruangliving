@@ -13,38 +13,36 @@ export interface PlacedItem {
   on?: string;
 }
 
-/** Outline of a model seen from above, relative to its own origin, plus table height if any. */
+/** Outline of a model seen from above, relative to its own origin. */
 export interface Footprint {
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
-  surface?: number;
 }
 
 type Kind = 'biasa' | 'meja' | 'atas-meja' | 'bawah-meja';
 
 interface ModelRule {
   kind: Kind;
-  surface?: number;
 }
 
 // Products that have a 3D model. Others can be bought but not placed.
-export const MODEL_RULES: Record<string, ModelRule & { model: number }> = {
-  'RRL-RKB-01': { model: 1, kind: 'biasa' },
-  'RRL-MJT-02': { model: 2, kind: 'meja' },
-  'RRL-TDR-03': { model: 3, kind: 'biasa' },
-  'RRL-KRS-04': { model: 4, kind: 'biasa' },
-  'RRL-MJK-05': { model: 5, kind: 'meja' },
-  'RRL-LCI-06': { model: 6, kind: 'meja' },
-  'RRL-LMP-07': { model: 7, kind: 'atas-meja' },
-  'RRL-FDK-08': { model: 8, kind: 'meja' },
-  'RRL-EGZ-09': { model: 9, kind: 'bawah-meja' },
-  'RRL-MST-10': { model: 10, kind: 'atas-meja' },
-  'RRL-FTR-11': { model: 11, kind: 'bawah-meja' },
-  'RRL-MPD-12': { model: 12, kind: 'bawah-meja' },
-  'RRL-PTS-13': { model: 13, kind: 'atas-meja' },
-  'RRL-RAD-14': { model: 14, kind: 'biasa' },
+export const MODEL_RULES: Record<string, ModelRule> = {
+  'RRL-RKB-01': { kind: 'biasa' },
+  'RRL-MJT-02': { kind: 'meja' },
+  'RRL-TDR-03': { kind: 'biasa' },
+  'RRL-KRS-04': { kind: 'biasa' },
+  'RRL-MJK-05': { kind: 'meja' },
+  'RRL-LCI-06': { kind: 'meja' },
+  'RRL-LMP-07': { kind: 'atas-meja' },
+  'RRL-FDK-08': { kind: 'meja' },
+  'RRL-EGZ-09': { kind: 'bawah-meja' },
+  'RRL-MST-10': { kind: 'atas-meja' },
+  'RRL-FTR-11': { kind: 'bawah-meja' },
+  'RRL-MPD-12': { kind: 'bawah-meja' },
+  'RRL-PTS-13': { kind: 'atas-meja' },
+  'RRL-RAD-14': { kind: 'biasa' },
 };
 
 export const hasModel = (sku: string) => sku in MODEL_RULES;
@@ -92,6 +90,7 @@ export function canStand(
 ): boolean {
   const body = outline(item, footprintOf(item.sku), TOUCH_MARGIN);
   if (!house.rooms.some((room) => polygonInside(body, room.interior))) return false;
+  if (house.obstacles.some((area) => polygonsOverlap(body, area))) return false;
 
   const table = tableUnder(item, items, footprintOf);
   const kind = kindOf(item.sku);

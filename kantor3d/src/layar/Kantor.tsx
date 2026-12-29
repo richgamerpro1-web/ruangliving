@@ -1,4 +1,6 @@
 import {
+  Footprints,
+  Map as MapIcon,
   Maximize,
   Plus,
   RotateCw,
@@ -16,8 +18,9 @@ import { isRecord, useSaved } from '../data/simpan.ts';
 import { photoOf, rupiah } from '../data/toko.ts';
 import type { Product } from '../data/toko.ts';
 import { HouseScene } from '../three/HouseScene.ts';
-import { WOOD_FINISH_PRESETS } from '../three/materials.ts';
-import type { WoodFinishId } from '../three/materials.ts';
+import type { ViewMode } from '../three/HouseScene.ts';
+import { WOOD_FINISHES } from '../three/bahan.ts';
+import type { WoodFinishId } from '../three/bahan.ts';
 import { Sheet } from './Lembar.tsx';
 
 interface HouseState {
@@ -39,28 +42,35 @@ const put = (
 const TRAY_ORDER = ['meja', 'bawah-meja', 'atas-meja', 'biasa'];
 const FACING_BACK = Math.PI;
 const FIRST_HOUSE: HouseState = {
-  template: 'kecil',
+  template: 'besar',
   size: 1,
-  finish: 'oak',
+  finish: 'asli',
+  // Every product of the catalogue has a place here
   items: [
     // Ruang tim
-    ...[1.2, 3, 4.8].flatMap((x, i) => [
-      put(`tim-meja-${i}`, 'RRL-MJK-05', x, 2.7),
-      put(`tim-kursi-${i}`, 'RRL-EGZ-09', x, 3.45, FACING_BACK),
-      put(`tim-monitor-${i}`, 'RRL-MST-10', x, 2.7, 0, `tim-meja-${i}`),
+    ...[1.9, 4.2, 6.5].flatMap((x, i) => [
+      put(`tim-meja-${i}`, 'RRL-MJK-05', x, 3.1),
+      put(`tim-kursi-${i}`, 'RRL-EGZ-09', x + 0.1, 3.75, FACING_BACK),
+      put(`tim-monitor-${i}`, 'RRL-MST-10', x + 0.05, 3.08, 0, `tim-meja-${i}`),
     ]),
-    put('rak-buku', 'RRL-RKB-01', 0.8, 0.4),
-    put('rak-arsip', 'RRL-RAD-14', 5.2, 0.4),
-    put('laci-tim', 'RRL-LCI-06', 0.5, 6.4),
+    put('tim-meja-depan', 'RRL-MJK-05', 4.2, 6),
+    put('tim-partisi', 'RRL-PTS-13', 4.2, 5.8, 0, 'tim-meja-depan'),
+    put('tim-kursi-depan', 'RRL-EGZ-09', 4.3, 6.65, FACING_BACK),
+    put('rak-arsip', 'RRL-RAD-14', 2.2, 0.27),
+    put('rak-buku', 'RRL-RKB-01', 6.6, 0.25),
+    put('laci-tim', 'RRL-LCI-06', 0.36, 5.9, Math.PI / 2),
     // Ruang rapat
-    put('rapat-meja', 'RRL-MJT-02', 8.5, 1.8, Math.PI / 2),
-    put('rapat-kursi-0', 'RRL-KRS-04', 7.3, 1.8, Math.PI / 2),
-    put('rapat-kursi-1', 'RRL-KRS-04', 9.7, 1.8, -Math.PI / 2),
+    put('rapat-meja', 'RRL-MJT-02', 10.8, 1.45, Math.PI / 2),
+    put('rapat-kursi-0', 'RRL-KRS-04', 9.4, 1.45, Math.PI / 2),
+    put('rapat-kursi-1', 'RRL-KRS-04', 12.2, 1.45, -Math.PI / 2),
     // Ruang pimpinan
-    put('pimpinan-meja', 'RRL-FDK-08', 8.6, 4.9),
-    put('pimpinan-kursi', 'RRL-EGZ-09', 8.6, 5.75, FACING_BACK),
-    put('pimpinan-lampu', 'RRL-LMP-07', 9, 4.8, 0, 'pimpinan-meja'),
-    put('pimpinan-laci', 'RRL-MPD-12', 9.7, 4.9, FACING_BACK),
+    put('pimpinan-meja', 'RRL-FDK-08', 10.6, 4.4),
+    put('pimpinan-kursi', 'RRL-EGZ-09', 10.6, 5.2, FACING_BACK),
+    put('pimpinan-lampu', 'RRL-LMP-07', 11.05, 4.3, 0, 'pimpinan-meja'),
+    put('pimpinan-laci', 'RRL-MPD-12', 11.5, 4.4, FACING_BACK),
+    put('pimpinan-pijakan', 'RRL-FTR-11', 9.6, 5.6),
+    // Ruang istirahat
+    put('istirahat-ranjang', 'RRL-TDR-03', 11, 7.4, -Math.PI / 2),
   ],
 };
 
@@ -71,7 +81,7 @@ function isHouseState(value: unknown): boolean {
     typeof value.size === 'number' &&
     value.size >= 0.8 &&
     value.size <= 1.3 &&
-    String(value.finish) in WOOD_FINISH_PRESETS &&
+    WOOD_FINISHES.some((f) => f.id === value.finish) &&
     Array.isArray(value.items) &&
     value.items.every(
       (i: unknown) =>
@@ -100,11 +110,13 @@ export function HouseScreen({
   onBuyAll: (counts: Map<string, number>) => void;
   say: (text: string) => void;
 }) {
-  const [state, setState] = useSaved<HouseState>('rr-tata-kantor', FIRST_HOUSE, isHouseState);
+  const [state, setState] = useSaved<HouseState>('rr-tata-kantor-2', FIRST_HOUSE, isHouseState);
   const [past, setPast] = useState<HouseState[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState<ViewMode>('atas');
   const container = useRef<HTMLDivElement>(null);
   const scene = useRef<HouseScene | null>(null);
   const house = useMemo(() => buildHouse(state.template, state.size), [state.template, state.size]);
@@ -122,6 +134,7 @@ export function HouseScreen({
       const created = new HouseScene(container.current!, state.finish, {
         onSelect: setSelected,
         onMove: (items) => changeRef.current({ items }),
+        onLoading: setLoading,
       });
       scene.current = created;
       if (import.meta.env.DEV) Object.assign(window, { kantor: created });
@@ -137,6 +150,7 @@ export function HouseScreen({
   }, []);
 
   useEffect(() => scene.current?.setHouse(house), [house]);
+  useEffect(() => scene.current?.setMode(mode), [mode]);
   useEffect(() => scene.current?.setItems(state.items), [state.items]);
   useEffect(() => scene.current?.setFinish(state.finish), [state.finish]);
   useEffect(() => scene.current?.setSelected(selected), [selected, state.items]);
@@ -233,6 +247,11 @@ export function HouseScreen({
   return (
     <div className="house" hidden={!active}>
       <div className="house-canvas" ref={container} />
+      {loading && !failed && (
+        <p className="house-loading" role="status">
+          Memuat kantor…
+        </p>
+      )}
       {failed && <p className="house-failed">HP ini tidak bisa menampilkan 3D. Menu Belanja tetap bisa dipakai.</p>}
 
       <div className="house-top">
@@ -241,6 +260,10 @@ export function HouseScreen({
           {HOUSES.find((h) => h.id === state.template)!.name}
         </button>
         <div className="house-tools">
+          <button className="pill" onClick={() => setMode(mode === 'atas' ? 'dalam' : 'atas')}>
+            {mode === 'atas' ? <Footprints size={18} aria-hidden /> : <MapIcon size={18} aria-hidden />}
+            {mode === 'atas' ? 'Masuk' : 'Dari atas'}
+          </button>
           <button className="icon-button" onClick={undo} disabled={!past.length} aria-label="Batalkan">
             <Undo2 size={20} />
           </button>
@@ -265,7 +288,11 @@ export function HouseScreen({
                 Selesai
               </button>
             </div>
-            <p className="hint">Tahan barangnya di layar lalu geser.</p>
+            <p className="hint">
+              {mode === 'atas'
+                ? 'Tahan barangnya di layar lalu geser.'
+                : 'Untuk menggeser barang, pilih Dari atas.'}
+            </p>
             <div className="piece-actions">
               <button onClick={rotate}>
                 <RotateCw size={18} aria-hidden /> Putar
@@ -280,6 +307,20 @@ export function HouseScreen({
               >
                 <ShoppingCart size={18} aria-hidden /> Beli
               </button>
+            </div>
+          </div>
+        ) : mode === 'dalam' ? (
+          <div className="walk">
+            <p>
+              <strong>Geser layar untuk melihat sekeliling.</strong> Ketuk lantai untuk berjalan, ketuk
+              barang untuk melihat harganya.
+            </p>
+            <div className="chips">
+              {house.labels.map((label) => (
+                <button key={label.name} onClick={() => scene.current?.enterRoom(label)}>
+                  {label.name}
+                </button>
+              ))}
             </div>
           </div>
         ) : (
@@ -336,13 +377,13 @@ export function HouseScreen({
           </label>
           <h3>Warna kayu</h3>
           <div className="choices">
-            {Object.values(WOOD_FINISH_PRESETS).map((f) => (
+            {WOOD_FINISHES.map((f) => (
               <button
                 key={f.id}
                 aria-pressed={f.id === state.finish}
                 onClick={() => change({ finish: f.id })}
               >
-                <i style={{ background: f.swatchHex }} /> {f.label}
+                <i style={{ background: f.swatch }} /> {f.label}
               </button>
             ))}
           </div>

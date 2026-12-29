@@ -5,9 +5,19 @@ export interface HouseTemplate {
   id: string;
   name: string;
   plan: FloorPlan;
-  /** A name for the room that contains the point. */
-  labels: Array<Point & { name: string }>;
+  /** Name and floor of the room that contains the point. */
+  labels: Array<Point & { name: string; floor: FloorKind }>;
+  plants: Plant[];
 }
+
+export type FloorKind = 'karpet' | 'kayu' | 'parket';
+
+export interface Plant extends Point {
+  kind: 'tinggi' | 'lebar';
+}
+
+const PLANT_RADIUS = 0.3;
+const plant = (kind: Plant['kind'], x: number, y: number): Plant => ({ kind, x, y });
 
 const corner = (id: string, x: number, y: number) => ({ id, x, y });
 
@@ -43,9 +53,15 @@ export const HOUSES: HouseTemplate[] = [
     name: 'Kantor kecil',
     plan: threeRooms(10.5, 7, 6.5, 3.5),
     labels: [
-      { name: 'Ruang tim', x: 3, y: 3.5 },
-      { name: 'Ruang rapat', x: 8, y: 1.5 },
-      { name: 'Ruang pimpinan', x: 8, y: 5 },
+      { name: 'Ruang tim', floor: 'karpet', x: 3, y: 3.5 },
+      { name: 'Ruang rapat', floor: 'kayu', x: 8, y: 1.5 },
+      { name: 'Ruang pimpinan', floor: 'parket', x: 8, y: 5 },
+    ],
+    plants: [
+      plant('tinggi', 6.1, 0.42),
+      plant('lebar', 0.5, 6.5),
+      plant('tinggi', 10.08, 0.42),
+      plant('lebar', 10, 6.5),
     ],
   },
   {
@@ -81,10 +97,18 @@ export const HOUSES: HouseTemplate[] = [
       ],
     },
     labels: [
-      { name: 'Ruang tim', x: 4, y: 4.5 },
-      { name: 'Ruang rapat', x: 11, y: 1.5 },
-      { name: 'Ruang pimpinan', x: 11, y: 4.5 },
-      { name: 'Ruang santai', x: 11, y: 7.5 },
+      { name: 'Ruang tim', floor: 'karpet', x: 4, y: 4.5 },
+      { name: 'Ruang rapat', floor: 'kayu', x: 11, y: 1.5 },
+      { name: 'Ruang pimpinan', floor: 'parket', x: 11, y: 4.5 },
+      { name: 'Ruang istirahat', floor: 'kayu', x: 11, y: 7.5 },
+    ],
+    plants: [
+      plant('tinggi', 0.42, 0.42),
+      plant('lebar', 8, 0.5),
+      plant('lebar', 0.5, 8.5),
+      plant('tinggi', 12.58, 0.42),
+      plant('lebar', 12.5, 5.5),
+      plant('tinggi', 12.58, 8.58),
     ],
   },
   {
@@ -99,13 +123,17 @@ export const HOUSES: HouseTemplate[] = [
         { from: 'd', to: 'a', opening: 'jendela' },
       ],
     },
-    labels: [{ name: 'Ruang kerja', x: 2.5, y: 2.5 }],
+    labels: [{ name: 'Ruang kerja', floor: 'kayu', x: 2.5, y: 2.5 }],
+    plants: [plant('tinggi', 4.58, 5.08), plant('lebar', 0.5, 0.5)],
   },
 ];
 
 export interface House {
   rooms: Room[];
   labels: HouseTemplate['labels'];
+  plants: Plant[];
+  /** Floor areas that furniture has to stay out of. */
+  obstacles: Point[][];
   center: Point;
   width: number;
   depth: number;
@@ -116,7 +144,16 @@ export function buildHouse(templateId: string, size: number): House {
   const corners = template.plan.corners.map((c) => ({ ...c, x: c.x * size, y: c.y * size }));
   const width = Math.max(...corners.map((c) => c.x));
   const depth = Math.max(...corners.map((c) => c.y));
+  const plants = template.plants.map((p) => ({ ...p, x: p.x * size, y: p.y * size }));
+  const r = PLANT_RADIUS;
   return {
+    plants,
+    obstacles: plants.map(({ x, y }) => [
+      { x: x - r, y: y - r },
+      { x: x + r, y: y - r },
+      { x: x + r, y: y + r },
+      { x: x - r, y: y + r },
+    ]),
     rooms: findRooms({ corners, walls: template.plan.walls }),
     labels: template.labels.map((l) => ({ ...l, x: l.x * size, y: l.y * size })),
     center: { x: width / 2, y: depth / 2 },

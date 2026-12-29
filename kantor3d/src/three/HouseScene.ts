@@ -1,25 +1,29 @@
+import light from '@pmndrs/assets/hdri/studio.exr';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { MODEL_RULES, tryMove } from '../denah/aturan.ts';
+import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
+import { tryMove } from '../denah/aturan.ts';
 import type { Footprint, PlacedItem } from '../denah/aturan.ts';
-import { WALL_THICKNESS } from '../denah/floorplan.ts';
-import type { Point, Room, RoomEdge } from '../denah/floorplan.ts';
+import { pointInPolygon } from '../denah/floorplan.ts';
+import type { Point } from '../denah/floorplan.ts';
 import type { House } from '../denah/kantor.ts';
-import { buildFurnitureModelByProductId } from './furnitureModels.ts';
-import { createFurnitureMaterialBundle } from './materials.ts';
-import type { FurnitureMaterialBundle, WoodFinishId } from './materials.ts';
+import { createMaterials, TextureShelf } from './bahan.ts';
+import type { Materials, WoodFinishId } from './bahan.ts';
+import { createFade, Surroundings } from './lingkungan.ts';
+import { PRODUCT_MODELS } from './produk.ts';
 
-const WALL_HEIGHT = 2.5;
-/** Walls between rooms are kept low, so you can look into every room at once. */
-const PARTITION_HEIGHT = 1;
-const DOOR = { width: 0.9, height: 2.05 };
-const WINDOW = { width: 1.5, height: 1.1, sill: 0.95 };
 const MAX_LAMP_LIGHTS = 2;
+const EYE_HEIGHT = 1.6;
+const WALK_MS = 700;
+
+export type ViewMode = 'atas' | 'dalam';
 
 interface SceneCallbacks {
   onSelect: (id: string | null) => void;
   /** Called once when the finger lets go after a move. */
   onMove: (items: PlacedItem[]) => void;
+  /** Pictures and models are still coming in, or everything is there. */
+  onLoading: (busy: boolean) => void;
 }
 
 interface Drag {
@@ -33,24 +37,28 @@ interface Drag {
 export class HouseScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+  private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
   private controls: OrbitControls;
-  private materials: FurnitureMaterialBundle;
+  private materials: Materials;
+  private shelf: TextureShelf;
+  private surroundings: Surroundings;
+  private contact: THREE.MeshBasicMaterial;
   private finish: WoodFinishId;
   private prototypes = new Map<string, { group: THREE.Group; footprint: Footprint }>();
   private models = new Map<string, THREE.Object3D>();
-  private building = new THREE.Group();
-  private outerWalls: Array<{ group: THREE.Group; start: THREE.Vector3; normal: THREE.Vector3 }> = [];
   private marker: THREE.Mesh;
-  private sun = new THREE.DirectionalLight('#FFF1DC', 2.4);
+  private sun = new THREE.DirectionalLight('#FFF0DA', 3.2);
   private raycaster = new THREE.Raycaster();
   private resizeObserver: ResizeObserver;
   private house: House | null = null;
   private items: PlacedItem[] = [];
   private selected: string | null = null;
   private drag: Drag | null = null;
-  private press: { x: number; y: number; id: string | null } | null = null;
+  private press: { x: number; y: number; lastX: number; lastY: number; id: string | null } | null = null;
   private frame = 0;
+  private mode: ViewMode = 'atas';
+  private look = { yaw: 0, pitch: 0 };
+  private walk: { from: THREE.Vector3; to: THREE.Vector3; start: number } | null = null;
 
   constructor(
     private container: HTMLElement,
@@ -60,23 +68,60 @@ export class HouseScene {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Drawing shadows again is only needed when something moved, not when the camera turns
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     container.appendChild(this.renderer.domElement);
 
+    const manager = new THREE.LoadingManager();
+    manager.onStart = () => callbacks.onLoading(true);
+    manager.onLoad = () => {
+      callbacks.onLoading(false);
+      this.refresh();
+    };
+    this.shelf = new TextureShelf(manager);
+    this.materials = createMaterials(this.shelf);
     this.finish = finish;
-    this.materials = createFurnitureMaterialBundle(
-      finish,
-      Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
-    );
-    this.materials.setLampLit(true);
+    this.materials.applyFinish(finish);
+    this.surroundings = new Surroundings(this.shelf, manager, this.refresh);
+    this.contact = new THREE.MeshBasicMaterial({
+      map: createFade((ctx, size) => {
+        const half = size / 2;
+        const fade = ctx.createRadialGradient(half, half, size * 0.12, half, half, half);
+        fade.addColorStop(0, 'rgba(0,0,0,0.5)');
+        fade.addColorStop(0.55, 'rgba(0,0,0,0.26)');
+        fade.addColorStop(1, 'rgba(0,0,0,0)');
+        return fade;
+      }),
+      transparent: true,
+      depthWrite: false,
+    });
 
-    this.scene.background = new THREE.Color('#EFEAE0');
-    this.scene.add(new THREE.HemisphereLight('#FFFFFF', '#CDBBA2', 2));
+    this.scene.background = new THREE.Color('#C9D6E2');
+    const sky = this.shelf.get('langit', 1);
+    sky.mapping = THREE.EquirectangularReflectionMapping;
+    sky.repeat.set(1, 1);
+    this.scene.background = sky;
+    this.scene.backgroundIntensity = 1.1;
+    new EXRLoader(manager).load(light, (texture) => {
+      const generator = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = generator.fromEquirectangular(texture).texture;
+      texture.dispose();
+      generator.dispose();
+      this.requestRender();
+    });
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1536, 1536);
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.03;
-    this.scene.add(this.sun, this.sun.target, this.building);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.025;
+    this.sun.shadow.radius = 3;
+    this.scene.add(
+      this.sun,
+      this.sun.target,
+      this.surroundings.group,
+      this.surroundings.outdoors,
+      this.surroundings.ceiling
+    );
 
     this.marker = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -115,46 +160,54 @@ export class HouseScene {
 
   setHouse(house: House) {
     this.house = house;
-    this.disposeBuilding();
-    const outline = new Map<string, number>();
-    const edgeKey = (room: Room, i: number) =>
-      [room.corners[i].id, room.corners[(i + 1) % room.corners.length].id].sort().join('-');
-    for (const room of house.rooms) {
-      room.edges.forEach((_, i) => {
-        const key = edgeKey(room, i);
-        outline.set(key, (outline.get(key) || 0) + 1);
-      });
-    }
-
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(house.width + 0.3, 0.16, house.depth + 0.3),
-      new THREE.MeshStandardMaterial({ color: '#D8CCB8', roughness: 0.95 })
-    );
-    base.position.set(house.center.x, -0.09, house.center.y);
-    this.building.add(base);
-
-    const shared = new Set<string>();
-    house.rooms.forEach((room, roomIndex) => {
-      this.building.add(this.createFloor(room, roomIndex));
-      room.edges.forEach((edge, i) => {
-        const key = edgeKey(room, i);
-        if (outline.get(key) === 1) this.addOuterWall(edge);
-        else if (!shared.has(key)) {
-          shared.add(key);
-          this.addPartition(room.corners[i], room.corners[(i + 1) % room.corners.length], edge.opening);
-        }
-      });
-    });
-
-    const reach = Math.max(house.width, house.depth) / 2 + 1.5;
-    this.sun.position.set(house.center.x - 3, 9, house.center.y - 2.5);
+    this.surroundings.rebuild(house);
+    const reach = Math.max(house.width, house.depth) / 2 + 2.5;
+    // Afternoon sun from the window side, low enough to fall through the windows
+    this.sun.position.set(house.center.x - 7, 9, house.center.y - 6);
     this.sun.target.position.set(house.center.x, 0, house.center.y);
     const shadow = this.sun.shadow.camera;
     shadow.left = shadow.bottom = -reach;
     shadow.right = shadow.top = reach;
-    shadow.far = 24;
+    shadow.far = 30;
     shadow.updateProjectionMatrix();
-    this.resetCamera();
+    this.applyMode();
+    if (this.mode === 'dalam') this.enterRoom(house.labels[0]);
+    else this.resetCamera();
+  }
+
+  /** From above to arrange furniture, or standing inside to look around. */
+  setMode(mode: ViewMode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.cancelDrag();
+    this.applyMode();
+    if (mode === 'dalam') this.enterRoom(this.house!.labels[0]);
+    else this.resetCamera();
+  }
+
+  /** Stands at the edge of a room and looks across it. */
+  enterRoom(spot: Point) {
+    const room = this.house?.rooms.find((r) => pointInPolygon(spot, r.corners));
+    if (!room) return;
+    const xs = room.interior.map((p) => p.x);
+    const ys = room.interior.map((p) => p.y);
+    const middle = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...ys) + Math.max(...ys)) / 2);
+    // From the corner that has the most free floor
+    const corners = room.interior.map((p) =>
+      new THREE.Vector3(p.x, 0, p.y).lerp(middle, 0.6 / Math.hypot(p.x - middle.x, p.y - middle.z))
+    );
+    const space = (p: THREE.Vector3) =>
+      Math.min(
+        ...this.items.map((i) => Math.hypot(i.x - p.x, i.z - p.z)),
+        ...this.house!.plants.map((i) => Math.hypot(i.x - p.x, i.y - p.z)),
+        2
+      ) + p.z * 0.05;
+    const from = corners.reduce((best, p) => (space(p) > space(best) ? p : best));
+    this.walk = null;
+    this.camera.position.set(from.x, EYE_HEIGHT, from.z);
+    this.look.yaw = Math.atan2(from.x - middle.x, from.z - middle.z);
+    this.look.pitch = -0.16;
+    this.requestRender();
   }
 
   setItems(items: PlacedItem[]) {
@@ -190,6 +243,10 @@ export class HouseScene {
 
   resetCamera() {
     if (!this.house) return;
+    if (this.mode === 'dalam') {
+      this.enterRoom(this.nearestLabel());
+      return;
+    }
     const { center, width, depth } = this.house;
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const halfWidth = halfHeight * this.camera.aspect;
@@ -210,6 +267,13 @@ export class HouseScene {
 
   /** Where new furniture should land: the middle of the view. */
   viewCenter(): Point {
+    if (this.mode === 'dalam') {
+      const ahead = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+      return {
+        x: this.camera.position.x + ahead.x * 2,
+        y: this.camera.position.z + ahead.z * 2,
+      };
+    }
     return { x: this.controls.target.x, y: this.controls.target.z };
   }
 
@@ -218,13 +282,17 @@ export class HouseScene {
     this.resizeObserver.disconnect();
     this.container.removeEventListener('pointerdown', this.onPointerDown, true);
     this.controls.dispose();
-    this.disposeBuilding();
+    this.surroundings.dispose();
     for (const { group } of this.prototypes.values()) {
       group.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
     }
     this.materials.dispose();
+    this.contact.map?.dispose();
+    this.contact.dispose();
+    this.scene.environment?.dispose();
+    this.shelf.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -232,16 +300,17 @@ export class HouseScene {
   private prototype(sku: string) {
     const known = this.prototypes.get(sku);
     if (known) return known;
-    const { group } = buildFurnitureModelByProductId(MODEL_RULES[sku].model, this.materials);
-    const box = new THREE.Box3();
-    group.updateMatrixWorld(true);
-    group.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.castShadow = true;
-      o.receiveShadow = true;
-      box.expandByObject(o);
-    });
+    const group = PRODUCT_MODELS[sku](this.materials);
+    const box = new THREE.Box3().setFromObject(group);
     const footprint = { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z };
+    // Soft shade where the piece meets the floor
+    const shade = new THREE.Mesh(
+      new THREE.PlaneGeometry((box.max.x - box.min.x) * 1.35, (box.max.z - box.min.z) * 1.35).rotateX(-Math.PI / 2),
+      this.contact
+    );
+    shade.position.set((box.min.x + box.max.x) / 2, 0.007, (box.min.z + box.max.z) / 2);
+    shade.name = 'bayangan';
+    group.add(shade);
     const entry = { group, footprint };
     this.prototypes.set(sku, entry);
     return entry;
@@ -258,7 +327,7 @@ export class HouseScene {
       if (table) {
         table.updateMatrixWorld(true);
         this.raycaster.set(new THREE.Vector3(item.x, 4, item.z), new THREE.Vector3(0, -1, 0));
-        model.position.y = this.raycaster.intersectObject(table, true)[0]?.point.y ?? 0;
+        model.position.y = this.raycaster.intersectObject(table, true).find((h) => h.object.name !== 'bayangan')?.point.y ?? 0;
       }
       // Every light makes each pixel more expensive on a phone
       model.traverse((o) => {
@@ -271,7 +340,7 @@ export class HouseScene {
       });
     }
     this.updateMarker();
-    this.requestRender();
+    this.refresh();
   }
 
   private updateMarker() {
@@ -287,133 +356,34 @@ export class HouseScene {
     this.marker.scale.set(foot.maxX - foot.minX + 0.16, 1, foot.maxZ - foot.minZ + 0.16);
   }
 
-  private createFloor(room: Room, index: number): THREE.Mesh {
-    const shape = new THREE.Shape(room.corners.map((c) => new THREE.Vector2(c.x, -c.y)));
-    const mesh = new THREE.Mesh(
-      new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({
-        map: createPlankTexture(['#D9BC92', '#CFC6B8', '#C9A57A'][index % 3]),
-        roughness: 0.75,
-      })
-    );
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-
-  private addOuterWall(edge: RoomEdge) {
-    const along = new THREE.Vector3(edge.end.x - edge.start.x, 0, edge.end.y - edge.start.y);
-    const length = along.length();
-    along.normalize();
-    const group = new THREE.Group();
-    group.position.set(edge.start.x, 0, edge.start.y);
-    group.rotation.y = Math.atan2(-along.z, along.x);
-
-    const shape = new THREE.Shape();
-    shape.moveTo(-WALL_THICKNESS, 0);
-    shape.lineTo(length + WALL_THICKNESS, 0);
-    shape.lineTo(length + WALL_THICKNESS, WALL_HEIGHT);
-    shape.lineTo(-WALL_THICKNESS, WALL_HEIGHT);
-    shape.closePath();
-
-    const frame = new THREE.MeshStandardMaterial({ color: '#8A6240', roughness: 0.6 });
-    const bar = (w: number, h: number, x: number, y: number) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.07), frame);
-      mesh.position.set(x, y, 0.01);
-      group.add(mesh);
-    };
-    const middle = length / 2;
-    if (edge.opening) {
-      const isDoor = edge.opening === 'pintu';
-      const width = Math.min(isDoor ? DOOR.width : WINDOW.width, length * 0.6);
-      const bottom = isDoor ? 0 : WINDOW.sill;
-      const height = isDoor ? DOOR.height : WINDOW.height;
-      const left = middle - width / 2;
-      const hole = new THREE.Path();
-      hole.moveTo(left, bottom);
-      hole.lineTo(left, bottom + height);
-      hole.lineTo(left + width, bottom + height);
-      hole.lineTo(left + width, bottom);
-      hole.closePath();
-      shape.holes.push(hole);
-
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(width, height, 0.03),
-        isDoor
-          ? new THREE.MeshStandardMaterial({ color: '#A67C52', roughness: 0.65 })
-          : new THREE.MeshStandardMaterial({ color: '#CFE4EE', roughness: 0.2, emissive: '#9FC4D6', emissiveIntensity: 0.35 })
-      );
-      panel.position.set(middle, bottom + height / 2, -0.03);
-      group.add(panel);
-      bar(0.07, height + 0.07, left, bottom + height / 2);
-      bar(0.07, height + 0.07, left + width, bottom + height / 2);
-      bar(width, 0.07, middle, bottom + height);
-      if (isDoor) {
-        const knob = new THREE.Mesh(
-          new THREE.SphereGeometry(0.035, 12, 12),
-          new THREE.MeshStandardMaterial({ color: '#D6AE80', metalness: 0.7, roughness: 0.3 })
-        );
-        knob.position.set(left + width - 0.12, 1, 0.02);
-        group.add(knob);
-      } else {
-        bar(width, 0.07, middle, bottom);
-        bar(0.04, height, middle, bottom + height / 2);
-      }
-    }
-
-    const wall = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: WALL_THICKNESS / 2, bevelEnabled: false }),
-      new THREE.MeshStandardMaterial({ color: '#F6F1E7', roughness: 0.95 })
-    );
-    wall.position.z = -WALL_THICKNESS / 2;
-    wall.receiveShadow = true;
-    group.add(wall);
-    this.building.add(group);
-    this.outerWalls.push({
-      group,
-      start: group.position.clone(),
-      normal: new THREE.Vector3(-along.z, 0, along.x),
+  private applyMode() {
+    const inside = this.mode === 'dalam';
+    this.surroundings.ceiling.visible = inside;
+    // With walls and ceiling in the way, the sun only comes in through the windows
+    this.surroundings.group.traverse((o) => {
+      if (o.userData.blocksSun) o.castShadow = inside;
     });
+    this.scene.environmentIntensity = inside ? 0.62 : 0.5;
+    this.sun.intensity = inside ? 5 : 2.6;
+    this.controls.enabled = !inside;
+    this.camera.fov = inside ? 68 : 42;
+    this.camera.near = inside ? 0.05 : 0.3;
+    this.camera.updateProjectionMatrix();
+    this.refresh();
   }
 
-  private addPartition(from: Point, to: Point, opening: RoomEdge['opening']) {
-    const length = Math.hypot(to.x - from.x, to.y - from.y);
-    const gap = opening === 'pintu' ? DOOR.width : 0;
-    const material = new THREE.MeshStandardMaterial({ color: '#F6F1E7', roughness: 0.95 });
-    const cap = new THREE.MeshStandardMaterial({ color: '#B08A60', roughness: 0.6 });
-    const group = new THREE.Group();
-    group.position.set(from.x, 0, from.y);
-    group.rotation.y = Math.atan2(-(to.y - from.y), to.x - from.x);
-    const pieces = gap
-      ? [[0, (length - gap) / 2], [(length + gap) / 2, length]]
-      : [[0, length]];
-    for (const [start, end] of pieces) {
-      const wall = new THREE.Mesh(
-        new THREE.BoxGeometry(end - start, PARTITION_HEIGHT, WALL_THICKNESS),
-        material
-      );
-      wall.position.set((start + end) / 2, PARTITION_HEIGHT / 2, 0);
-      wall.castShadow = wall.receiveShadow = true;
-      const top = new THREE.Mesh(
-        new THREE.BoxGeometry(end - start, 0.03, WALL_THICKNESS + 0.02),
-        cap
-      );
-      top.position.set((start + end) / 2, PARTITION_HEIGHT + 0.015, 0);
-      group.add(wall, top);
-    }
-    this.building.add(group);
+  private nearestLabel(): Point {
+    const { x, z } = this.camera.position;
+    const labels = this.house!.labels;
+    const room = this.house!.rooms.find((r) => pointInPolygon({ x, y: z }, r.corners));
+    return labels.find((l) => room && pointInPolygon(l, room.corners)) || labels[0];
   }
 
-  private disposeBuilding() {
-    this.building.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      const material = o.material as THREE.MeshStandardMaterial;
-      material.map?.dispose();
-      material.dispose();
-    });
-    this.building.clear();
-    this.outerWalls = [];
-  }
+  /** Something in the office changed, so shadows have to be drawn again too. */
+  private refresh = () => {
+    this.renderer.shadowMap.needsUpdate = true;
+    this.requestRender();
+  };
 
   private aim(event: PointerEvent) {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -443,9 +413,16 @@ export class HouseScene {
     }
     if (event.button !== 0) return;
     const hit = this.itemAt(event);
-    this.press = { x: event.clientX, y: event.clientY, id: hit?.id ?? null };
+    this.press = {
+      x: event.clientX,
+      y: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      id: hit?.id ?? null,
+    };
+    if (this.mode === 'dalam') this.renderer.domElement.setPointerCapture(event.pointerId);
     // Only the chosen piece moves, so turning the view never shifts furniture by accident
-    if (!hit || hit.id !== this.selected) return;
+    if (this.mode === 'dalam' || !hit || hit.id !== this.selected) return;
     const item = this.items.find((i) => i.id === hit.id)!;
     this.drag = {
       pointerId: event.pointerId,
@@ -459,6 +436,16 @@ export class HouseScene {
   };
 
   private onPointerMove = (event: PointerEvent) => {
+    if (this.mode === 'dalam') {
+      if (!this.press || !event.isPrimary) return;
+      const turn = 2.4 / this.container.clientHeight;
+      this.look.yaw += (event.clientX - this.press.lastX) * turn;
+      this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + (event.clientY - this.press.lastY) * turn, -1.2, 0.9);
+      this.press.lastX = event.clientX;
+      this.press.lastY = event.clientY;
+      this.requestRender();
+      return;
+    }
     const drag = this.drag;
     if (!drag || event.pointerId !== drag.pointerId || !this.house) return;
     this.aim(event);
@@ -483,14 +470,30 @@ export class HouseScene {
     const drag = this.drag;
     this.press = null;
     this.drag = null;
-    this.controls.enabled = true;
+    this.controls.enabled = this.mode === 'atas';
     if (drag && this.items !== drag.before) {
       this.callbacks.onMove(this.items);
       return;
     }
     if (!press || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) return;
     if (press.id !== this.selected) this.callbacks.onSelect(press.id);
+    else if (this.mode === 'dalam' && !press.id) this.walkTo(event);
   };
+
+  /** Tap on the floor to walk there. */
+  private walkTo(event: PointerEvent) {
+    this.aim(event);
+    const hit = this.raycaster.intersectObject(this.surroundings.group, true).find((h) => h.object.type === 'Mesh');
+    if (!hit || !this.surroundings.floors.includes(hit.object as THREE.Mesh)) return;
+    const target = { x: hit.point.x, y: hit.point.z };
+    if (!this.house!.rooms.some((r) => pointInPolygon(target, r.interior))) return;
+    this.walk = {
+      from: this.camera.position.clone(),
+      to: new THREE.Vector3(target.x, EYE_HEIGHT, target.y),
+      start: performance.now(),
+    };
+    this.requestRender();
+  }
 
   private onPointerCancel = () => {
     this.cancelDrag();
@@ -503,7 +506,7 @@ export class HouseScene {
       this.drag = null;
       this.layOut();
     }
-    this.controls.enabled = true;
+    this.controls.enabled = this.mode === 'atas';
   }
 
   private resize = () => {
@@ -523,41 +526,26 @@ export class HouseScene {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.controls.update();
+      if (this.mode === 'atas') this.controls.update();
+      else this.stepWalk();
       this.render();
     });
   };
 
+  private stepWalk() {
+    this.camera.rotation.set(this.look.pitch, this.look.yaw, 0, 'YXZ');
+    if (!this.walk) return;
+    const progress = Math.min(1, (performance.now() - this.walk.start) / WALK_MS);
+    this.camera.position.lerpVectors(this.walk.from, this.walk.to, progress * progress * (3 - 2 * progress));
+    if (progress === 1) this.walk = null;
+    else this.requestRender();
+  }
+
   private render() {
     const view = new THREE.Vector3();
-    for (const { group, start, normal } of this.outerWalls) {
+    for (const { group, start, normal } of this.surroundings.outerWalls) {
       group.visible = view.copy(this.camera.position).sub(start).dot(normal) > 0;
     }
     this.renderer.render(this.scene, this.camera);
   }
-}
-
-function createPlankTexture(base: string): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, size, size);
-  const rows = 8;
-  const height = size / rows;
-  for (let row = 0; row < rows; row++) {
-    ctx.fillStyle = `rgba(80, 50, 20, ${((row * 37) % 10) / 110})`;
-    ctx.fillRect(0, row * height, size, height);
-    ctx.fillStyle = 'rgba(60, 38, 16, 0.28)';
-    ctx.fillRect(0, row * height, size, 1.5);
-    ctx.fillRect((row * 197) % size, row * height, 1.5, height);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  // Floor coordinates are metres: one picture covers 1.6 m
-  texture.repeat.set(1 / 1.6, 1 / 1.6);
-  texture.anisotropy = 4;
-  return texture;
 }

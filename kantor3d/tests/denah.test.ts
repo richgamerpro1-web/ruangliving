@@ -72,7 +72,7 @@ test('a free spot is always a valid one, and a full house says so', () => {
 
 test('a smaller house moves furniture back inside', () => {
   const big = buildHouse('kecil', 1.3);
-  const far = item('a', SHELF, 12.5, 8);
+  const far = item('a', SHELF, 11.5, 7);
   assert.ok(canStand(far, [], big, footprintOf));
   const small = buildHouse('satu', 1);
   const result = refit([far], small, footprintOf);
