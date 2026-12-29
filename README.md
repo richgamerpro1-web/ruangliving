@@ -53,4 +53,6 @@ npm run apk
 - Logika denah dan ruangan dikembangkan dari [blueprint3d](https://github.com/furnishup/blueprint3d),
   lisensi MIT, © 2015 FurnishUp Inc. (`kantor3d/lisensi/`).
 - Foto produk: lihat `kantor3d/public/lisensi/KREDIT-FOTO.txt`.
+- Tekstur, tanaman, dan langit 3D: Poly Haven dan pmndrs/assets, lisensi CC0
+  (`kantor3d/public/lisensi/KREDIT-3D.txt`).
 - Data pelanggan, harga, dan stok bawaan hanya contoh.

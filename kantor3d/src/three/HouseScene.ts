@@ -57,6 +57,8 @@ export class HouseScene {
   private drag: Drag | null = null;
   private press: { x: number; y: number; lastX: number; lastY: number; id: string | null } | null = null;
   private frame = 0;
+  private lastFrame = 0;
+  private slowFrames = 0;
   private mode: ViewMode = 'atas';
   private look = { yaw: 0, pitch: 0 };
   private walk: { from: THREE.Vector3; to: THREE.Vector3; start: number } | null = null;
@@ -527,13 +529,27 @@ export class HouseScene {
   // Draws only when something changed: a still picture costs no battery
   private requestRender = () => {
     if (this.frame) return;
-    this.frame = requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
+      this.keepSmooth(now);
       if (this.mode === 'atas') this.controls.update();
       else this.stepWalk();
       this.render();
     });
   };
+
+  /** Slow phones get a slightly less sharp picture instead of a stuttering one. */
+  private keepSmooth(now: number) {
+    const gap = now - this.lastFrame;
+    this.lastFrame = now;
+    // Longer pauses only mean that nothing moved for a while
+    if (gap > 400) return;
+    this.slowFrames = gap > 45 ? this.slowFrames + 1 : 0;
+    const ratio = this.renderer.getPixelRatio();
+    if (this.slowFrames < 12 || ratio <= 1) return;
+    this.slowFrames = 0;
+    this.renderer.setPixelRatio(Math.max(1, ratio * 0.75));
+  }
 
   private stepWalk() {
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0, 'YXZ');
