@@ -939,7 +939,7 @@ export function createApiApp() {
         customerName: customerName.trim(),
         companyName: cleanCompanyName,
         clientOrderId: requestId || undefined,
-        channel: channel === 'rumah3d' ? 'Aplikasi Rumah 3D' : undefined,
+        channel: channel === 'kantor3d' ? 'Aplikasi Kantor 3D' : undefined,
         infoSource: parsedSource,
         customerEmail:
           typeof customerEmail === 'string' && customerEmail.trim()

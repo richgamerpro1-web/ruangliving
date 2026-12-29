@@ -1,0 +1,7 @@
+{
+  "appId": "id.ruangrupaliving.kantor3d",
+  "appName": "Ruangrupa Kantor 3D",
+  "webDir": "dist",
+  "backgroundColor": "#F6F3EC",
+  "android": { "adjustMarginsForEdgeToEdge": "auto" }
+}

@@ -127,7 +127,7 @@ export interface StoreOrder {
   customerName: string;
   companyName?: string;
   linkedCompanyId?: number;
-  /** Set when the order came from another place than this website, e.g. the 3D house app */
+  /** Set when the order came from another place than this website, e.g. the 3D office app */
   channel?: string;
   infoSource?: CustomerSource;
   customerEmail: string;
