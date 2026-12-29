@@ -34,11 +34,11 @@ export class Kit {
   /** Board or block with slightly rounded edges, which catch the light like real ones. */
   box(material: THREE.Material, size: Vec, at: Vec, turn?: Vec, edge = 0.004): this {
     const radius = Math.min(edge, Math.min(...size) * 0.45);
-    return this.add(material, new RoundedBoxGeometry(...size, 2, radius), at, turn);
+    return this.add(material, new RoundedBoxGeometry(...size, 1, radius), at, turn);
   }
 
   rod(material: THREE.Material, radius: number, length: number, at: Vec, turn?: Vec, top = radius): this {
-    return this.add(material, new THREE.CylinderGeometry(top, radius, length, 24), at, turn);
+    return this.add(material, new THREE.CylinderGeometry(top, radius, length, 18), at, turn);
   }
 
   /** Round bar from one point to another. */
@@ -46,9 +46,9 @@ export class Kit {
     return this.tube(material, radius, [from, to]);
   }
 
-  tube(material: THREE.Material, radius: number, points: Vec[], segments = 32): this {
+  tube(material: THREE.Material, radius: number, points: Vec[], segments = 24): this {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-    return this.add(material, new THREE.TubeGeometry(curve, points.length === 2 ? 1 : segments, radius, 12));
+    return this.add(material, new THREE.TubeGeometry(curve, points.length === 2 ? 1 : segments, radius, 8));
   }
 
   /** Flat strip of bent wood or metal, following a path in the YZ plane. */
@@ -83,7 +83,7 @@ export class Kit {
     const half = size.map((s) => s / 2) as Vec;
     const r = Math.min(radius, ...half);
     const thin = size.indexOf(Math.min(...size));
-    let geometry: THREE.BufferGeometry = new THREE.BoxGeometry(2, 2, 2, 14, 14, 14);
+    let geometry: THREE.BufferGeometry = new THREE.BoxGeometry(2, 2, 2, 10, 10, 10);
     geometry.deleteAttribute('uv');
     geometry.deleteAttribute('normal');
     geometry = mergeVertices(geometry);

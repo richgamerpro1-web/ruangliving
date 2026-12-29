@@ -163,7 +163,7 @@ function taskLamp(m: Materials) {
   const kit = new Kit();
   kit.add(
     m.whiteMetal,
-    new THREE.LatheGeometry([[0.001, 0], [0.09, 0], [0.092, 0.012], [0.08, 0.024], [0.02, 0.032], [0.001, 0.033]].map(([x, y]) => new THREE.Vector2(x, y)), 40)
+    new THREE.LatheGeometry([[0.001, 0], [0.09, 0], [0.092, 0.012], [0.08, 0.024], [0.02, 0.032], [0.001, 0.033]].map(([x, y]) => new THREE.Vector2(x, y)), 28)
   );
   kit.rod(m.brass, 0.011, 0.025, [0, 0.045, 0]);
   kit.rod(m.whiteMetal, 0.007, 0.36, [0, 0.23, 0]);
@@ -175,7 +175,7 @@ function taskLamp(m: Materials) {
   kit.rod(m.brass, 0.018, 0.05, [0, 0.535, 0.262], [-0.35, 0, 0]);
   kit.add(
     m.whiteMetal,
-    new THREE.LatheGeometry([[0.018, 0], [0.026, -0.012], [0.032, -0.04], [0.06, -0.07], [0.082, -0.105], [0.086, -0.13]].map(([x, y]) => new THREE.Vector2(x, y)), 40),
+    new THREE.LatheGeometry([[0.018, 0], [0.026, -0.012], [0.032, -0.04], [0.06, -0.07], [0.082, -0.105], [0.086, -0.13]].map(([x, y]) => new THREE.Vector2(x, y)), 28),
     [0, 0.515, 0.268],
     [-0.35, 0, 0]
   );
@@ -360,7 +360,7 @@ function archiveShelf(m: Materials) {
       kit.box(m.archive, [box, 0.37, 0.25], [x, y + 0.2, z], undefined, 0.003);
       const face = z + 0.125;
       kit.box(m.paper, [0.062, 0.036, 0.002], [x, y + 0.335, face], undefined, 0.0005);
-      kit.tube(m.brass, 0.005, [[x, y + 0.27, face], [x, y + 0.255, face + 0.024], [x, y + 0.19, face + 0.03], [x, y + 0.125, face + 0.024], [x, y + 0.11, face]], 14);
+      kit.tube(m.brass, 0.005, [[x, y + 0.27, face], [x, y + 0.255, face + 0.024], [x, y + 0.19, face + 0.03], [x, y + 0.125, face + 0.024], [x, y + 0.11, face]], 8);
       for (const end of [0.27, 0.11]) kit.rod(m.brass, 0.01, 0.004, [x, y + end, face + 0.001], [QUARTER, 0, 0]);
     }
   }

@@ -1,5 +1,5 @@
 // Development page (/galeri.html): shows all products next to each other to compare with photos
-import light from '@pmndrs/assets/hdri/studio.exr';
+import light from '@pmndrs/assets/hdri/apartment.exr';
 import * as THREE from 'three';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { createMaterials, TextureShelf } from './bahan.ts';

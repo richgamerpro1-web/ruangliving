@@ -1,4 +1,4 @@
-import light from '@pmndrs/assets/hdri/studio.exr';
+import light from '@pmndrs/assets/hdri/apartment.exr';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
@@ -48,6 +48,7 @@ export class HouseScene {
   private models = new Map<string, THREE.Object3D>();
   private marker: THREE.Mesh;
   private sun = new THREE.DirectionalLight('#FFF0DA', 3.2);
+  private fill = new THREE.HemisphereLight('#FFFFFF', '#E4D8C6', 1);
   private raycaster = new THREE.Raycaster();
   private resizeObserver: ResizeObserver;
   private house: House | null = null;
@@ -88,8 +89,8 @@ export class HouseScene {
       map: createFade((ctx, size) => {
         const half = size / 2;
         const fade = ctx.createRadialGradient(half, half, size * 0.12, half, half, half);
-        fade.addColorStop(0, 'rgba(0,0,0,0.5)');
-        fade.addColorStop(0.55, 'rgba(0,0,0,0.26)');
+        fade.addColorStop(0, 'rgba(0,0,0,0.36)');
+        fade.addColorStop(0.55, 'rgba(0,0,0,0.18)');
         fade.addColorStop(1, 'rgba(0,0,0,0)');
         return fade;
       }),
@@ -116,6 +117,7 @@ export class HouseScene {
     this.sun.shadow.normalBias = 0.025;
     this.sun.shadow.radius = 3;
     this.scene.add(
+      this.fill,
       this.sun,
       this.sun.target,
       this.surroundings.group,
@@ -363,8 +365,9 @@ export class HouseScene {
     this.surroundings.group.traverse((o) => {
       if (o.userData.blocksSun) o.castShadow = inside;
     });
-    this.scene.environmentIntensity = inside ? 0.62 : 0.5;
-    this.sun.intensity = inside ? 5 : 2.6;
+    this.scene.environmentIntensity = inside ? 0.9 : 0.8;
+    this.fill.intensity = inside ? 1.25 : 1.4;
+    this.sun.intensity = inside ? 5 : 3;
     this.controls.enabled = !inside;
     this.camera.fov = inside ? 68 : 42;
     this.camera.near = inside ? 0.05 : 0.3;

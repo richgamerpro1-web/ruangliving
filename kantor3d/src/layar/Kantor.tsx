@@ -257,7 +257,7 @@ export function HouseScreen({
       <div className="house-top">
         <button className="pill" onClick={() => setSettingsOpen(true)}>
           <Settings2 size={18} aria-hidden />
-          {HOUSES.find((h) => h.id === state.template)!.name}
+          Atur
         </button>
         <div className="house-tools">
           <button className="pill" onClick={() => setMode(mode === 'atas' ? 'dalam' : 'atas')}>

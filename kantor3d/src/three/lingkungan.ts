@@ -50,7 +50,7 @@ export class Surroundings {
       standard({ map: shelf.get(map, size), normalMap: shelf.get(`${map}-normal`, size), roughness: 0.55, ...options });
     this.m = {
       floors: {
-        karpet: floor('karpet', 1.1, { roughness: 1, color: '#D9DEE6' }),
+        karpet: floor('karpet', 1.1, { roughness: 1, color: '#FFFFFF' }),
         kayu: floor('lantai-kayu', 2.2, { roughnessMap: shelf.get('lantai-kayu-kasar', 2.2), roughness: 0.8 }),
         parket: floor('parket', 1.8, { roughness: 0.42 }),
       } satisfies Record<FloorKind, THREE.Material>,
@@ -80,11 +80,14 @@ export class Surroundings {
         side: THREE.DoubleSide,
       }),
       led: standard({ color: '#FFFFFF', emissive: '#FFF6E8', emissiveIntensity: 1.6 }),
-      ceiling: standard({ color: '#F6F5F1', roughness: 1, side: THREE.DoubleSide }),
+      // Lit by the lamps in reality; the sky light alone leaves it too dark
+      ceiling: standard({ color: '#F6F5F1', roughness: 1, side: THREE.DoubleSide, emissive: '#FFF8EC', emissiveIntensity: 0.32 }),
+      poster: standard({ map: createPoster(), roughness: 0.6 }),
       base: standard({ color: '#B9B4AA', roughness: 0.95 }),
       paving: floor('paving', 2.4, { roughness: 0.95 }),
       grass: standard({
         map: shelf.get('rumput', 2.6),
+        color: '#DDE3D2',
         roughness: 1,
         transparent: true,
         alphaMap: createFade((ctx, size) => {
@@ -141,6 +144,7 @@ export class Surroundings {
     this.softEdge.dispose();
     const { floors, ...rest } = this.m;
     this.m.grass.alphaMap?.dispose();
+    this.m.poster.map?.dispose();
     for (const material of [...Object.values(floors), ...Object.values(rest)] as THREE.Material[]) {
       material.dispose();
     }
@@ -155,7 +159,12 @@ export class Surroundings {
     if (!source) {
       source = this.loader.loadAsync(`./model/${name}.glb`).then(({ scene }) => {
         scene.traverse((o) => {
-          if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = name.startsWith('tanaman');
+          if (!(o instanceof THREE.Mesh)) return;
+          o.castShadow = o.receiveShadow = name.startsWith('tanaman');
+          const material = (o.material as THREE.Material).name;
+          if (/artwork/.test(material)) o.material = this.m.poster;
+          // Its reflections hide the picture behind it
+          if (/glass/.test(material)) o.visible = false;
         });
         return scene;
       });
@@ -372,28 +381,21 @@ export class Surroundings {
     this.outdoors.add(lawn, base);
 
     const trees: Array<[number, number, number]> = [
-      [-3.6, -2.5, 2.3],
-      [-4.4, depth * 0.6, 2.6],
-      [width * 0.35, -4.2, 2.4],
-      [width * 0.8, -3.7, 2.1],
-      [width + 5.5, -3, 2.5],
-      [-3.8, depth + 4.5, 2.2],
+      [-3.4, -2.6, 3.8],
+      [-3.9, depth * 0.38, 4.4],
+      [-3.5, depth * 0.85, 3.6],
+      [width * 0.2, -3.9, 4.2],
+      [width * 0.62, -3.5, 3.5],
+      [width + 1.5, -4, 4.4],
+      [width + 5.5, depth * 0.3, 3.9],
+      [-3.6, depth + 4.5, 3.8],
     ];
     trees.forEach(([x, z, scale], i) => {
-      this.place('pohon', this.outdoors, (all) => {
-        // The file holds several trees in a row; keep one
-        const trunks = all.children.filter((c) => /bark/.test(c.name) || c.children.length > 0);
-        const variants = [...new Set(all.children.map((c) => c.name.slice(-1)))].filter((v) => /[a-d]/.test(v));
-        if (trunks.length && variants.length > 1) {
-          const keep = variants[i % Math.min(variants.length, 2)];
-          for (const child of [...all.children]) if (!child.name.endsWith(keep)) all.remove(child);
-        }
-        const bounds = new THREE.Box3().setFromObject(all);
-        const middle = bounds.getCenter(new THREE.Vector3());
-        for (const child of all.children) child.position.sub(new THREE.Vector3(middle.x, bounds.min.y, middle.z));
-        all.scale.setScalar(scale);
-        all.rotation.y = i * 1.9;
-        all.position.set(x, -0.2, z);
+      this.place('pohon', this.outdoors, (tree) => {
+        const bounds = new THREE.Box3().setFromObject(tree);
+        tree.scale.setScalar(scale / (bounds.max.y - bounds.min.y));
+        tree.rotation.y = i * 1.9;
+        tree.position.set(x, -0.2, z);
       });
     });
   }
@@ -413,6 +415,35 @@ function disposeGeometry(root: THREE.Object3D) {
   if (root.userData.keepGeometry) return;
   if (root instanceof THREE.Mesh) root.geometry.dispose();
   for (const child of root.children) disposeGeometry(child);
+}
+
+/** Abstract print in the colours of the brand. */
+function createPoster(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#EFEAE0';
+  ctx.fillRect(0, 0, 256, 360);
+  const arch = (color: string, x: number, y: number, r: number) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, Math.PI, 0);
+    ctx.lineTo(x + r, 300);
+    ctx.lineTo(x - r, 300);
+    ctx.fill();
+  };
+  arch('#C98F5A', 128, 170, 86);
+  arch('#9A6B3F', 110, 205, 60);
+  arch('#4C5B4B', 158, 235, 42);
+  ctx.fillStyle = '#D9A441';
+  ctx.beginPath();
+  ctx.arc(190, 74, 24, 0, Math.PI * 2);
+  ctx.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  return texture;
 }
 
 export function createFade(
